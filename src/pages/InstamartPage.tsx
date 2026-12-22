@@ -1,11 +1,10 @@
-import { CheckCircle2, Clock, Plus, Search, ShoppingBag, Store } from 'lucide-react';
+import { Clock, Plus, Search, ShoppingBag, Store } from 'lucide-react';
 import { useState } from 'react';
 import { FoodImage } from '../components/ui/FoodImage';
 import { QuantityStepper } from '../components/ui/QuantityStepper';
-import { SimulationModal } from '../components/ui/SimulationModal';
 import { useCampusLoop } from '../context/CampusLoopContext';
 import { campusDataProvider } from '../services/dataProvider';
-import type { FoodOrderRecord, InstamartProduct } from '../types/campus';
+import type { InstamartProduct } from '../types/campus';
 
 const CATEGORIES: ('All' | InstamartProduct['category'])[] = [
   'All',
@@ -21,13 +20,11 @@ export function InstamartPage() {
     instamartCart,
     addInstamartPairing,
     updateInstamartQty,
-    placeInstamartStandaloneOrder,
-    setTrackingOrderId,
+    setIsCheckoutOpen,
   } = useCampusLoop();
 
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('All');
-  const [confirmedOrder, setConfirmedOrder] = useState<FoodOrderRecord | null>(null);
 
   const allProducts = campusDataProvider.getInstamartProducts();
   const q = search.trim().toLowerCase();
@@ -47,11 +44,6 @@ export function InstamartPage() {
     (s, p) => s + p.price * (instamartCart[p.id] ?? 0),
     0
   );
-
-  const handleCheckout = () => {
-    const order = placeInstamartStandaloneOrder('Swiggy UPI / GPay');
-    if (order) setConfirmedOrder(order);
-  };
 
   return (
     <div className="space-y-4 p-3.5">
@@ -178,7 +170,7 @@ export function InstamartPage() {
         })}
       </div>
 
-      {/* Instamart Checkout Bar */}
+      {/* Unified Cart Shortcut */}
       {totalCount > 0 && (
         <div className="sticky bottom-2 z-10 flex items-center justify-between rounded-2xl bg-[#5B21B6] px-4 py-3 text-white shadow-lg">
           <div>
@@ -186,55 +178,17 @@ export function InstamartPage() {
               <Store className="mr-1 inline h-3.5 w-3.5" />
               {totalCount} Instamart item(s) • ₹{totalAmount}
             </p>
-            <p className="text-[10px] text-white/85">Fulfilled separately from darkstore</p>
+            <p className="text-[10px] text-white/85">Pay once in unified checkout</p>
           </div>
           <button
             type="button"
-            onClick={handleCheckout}
+            onClick={() => setIsCheckoutOpen(true)}
             className="rounded-xl bg-white px-3.5 py-2 text-xs font-extrabold text-[#5B21B6]"
           >
-            Pay &amp; Order
+            View Cart →
           </button>
         </div>
       )}
-
-      <SimulationModal
-        open={Boolean(confirmedOrder)}
-        onClose={() => setConfirmedOrder(null)}
-        title="Instamart Order Placed"
-        subtitle="Fulfilled from Instamart Darkstore"
-        badgeText="7–15 mins"
-      >
-        {confirmedOrder && (
-          <div className="space-y-2 rounded-xl bg-canvas p-3.5 text-xs">
-            <div className="flex justify-between">
-              <span className="text-muted">Order ID</span>
-              <span className="font-mono font-bold text-ink">{confirmedOrder.id}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted">Items</span>
-              <span className="font-semibold">
-                {confirmedOrder.instamartItems.reduce((s, i) => s + i.quantity, 0)} items
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted">Total Paid</span>
-              <span className="font-extrabold text-[#1BA672]">₹{confirmedOrder.totalAmount}</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                const id = confirmedOrder.id;
-                setConfirmedOrder(null);
-                setTrackingOrderId(id);
-              }}
-              className="mt-2 inline-flex w-full items-center justify-center gap-1 rounded-xl bg-brand py-2 text-xs font-extrabold text-white"
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" /> Track Instamart Order
-            </button>
-          </div>
-        )}
-      </SimulationModal>
 
       {filtered.length === 0 && (
         <div className="rounded-2xl bg-white p-6 text-center text-xs text-muted">

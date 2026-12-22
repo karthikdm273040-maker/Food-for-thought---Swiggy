@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   ChevronDown,
   Clock,
   GraduationCap,
@@ -11,6 +12,7 @@ import {
 import React from 'react';
 import { useCampusLoop } from '../context/CampusLoopContext';
 import { CAMPUS_DROP_POINTS } from '../data/campusSocial';
+import { campusDataProvider } from '../services/dataProvider';
 import type { CampusDropPoint, TabId, VerticalId } from '../types/campus';
 
 const NAV_ITEMS: {
@@ -51,15 +53,26 @@ export function AppShell({
     setActiveVertical,
     activeTab,
     setActiveTab,
+    canGoBack,
+    goBack,
     dropPoint,
     setDropPoint,
     foodCart,
+    instamartCart,
     clearFoodCart,
     setIsCheckoutOpen,
   } = useCampusLoop();
 
   const foodCount = foodCart.reduce((s, i) => s + i.quantity, 0);
   const foodSubtotal = foodCart.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
+  const instamartCatalog = campusDataProvider.getInstamartProducts();
+  const instamartCount = Object.values(instamartCart).reduce((s, q) => s + q, 0);
+  const instamartSubtotal = Object.entries(instamartCart).reduce((s, [id, q]) => {
+    const prod = instamartCatalog.find((p) => p.id === id);
+    return s + (prod ? prod.price * q : 0);
+  }, 0);
+  const totalCartCount = foodCount + instamartCount;
+  const combinedSubtotal = foodSubtotal + instamartSubtotal;
   const isDarkGreenHeader = activeTab === 'home' && activeVertical === 'food';
   const isDarkDineout = activeTab === 'home' && activeVertical === 'dineout';
 
@@ -78,7 +91,22 @@ export function AppShell({
           }`}
         >
           <div className="flex items-center justify-between gap-2 px-4 pt-3 pb-2">
-            <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 flex-1 items-center gap-2">
+              {canGoBack && (
+                <button
+                  type="button"
+                  onClick={goBack}
+                  aria-label="Go back"
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition ${
+                    isDarkGreenHeader || isDarkDineout
+                      ? 'text-white hover:bg-white/15'
+                      : 'text-ink hover:bg-canvas'
+                  }`}
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+              )}
+              <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1">
                 <span className="text-sm font-extrabold tracking-tight">Home</span>
                 <ChevronDown className="h-3.5 w-3.5 opacity-80" />
@@ -108,6 +136,7 @@ export function AppShell({
                   ))}
                 </select>
               </div>
+              </div>
             </div>
 
             <button
@@ -121,9 +150,9 @@ export function AppShell({
               }`}
             >
               <ShoppingBag className="h-4 w-4" />
-              {foodCount > 0 && (
+              {totalCartCount > 0 && (
                 <span className="absolute -right-1 -top-1 flex h-4 min-w-[1rem] items-center justify-center rounded-full bg-brand px-1 text-[9px] font-extrabold text-white">
-                  {foodCount}
+                  {totalCartCount}
                 </span>
               )}
             </button>
@@ -186,21 +215,29 @@ export function AppShell({
         <main className="no-scrollbar flex-1 overflow-y-auto pb-28">{children}</main>
 
         {/* Authentic Swiggy Floating Green View Cart Bar */}
-        {foodCount > 0 && (
+        {totalCartCount > 0 && (
           <div className="pointer-events-none absolute bottom-[62px] left-0 right-0 z-20 px-3">
             <div className="pointer-events-auto flex items-center justify-between gap-2 rounded-2xl border border-ink/10 bg-white px-3 py-2 shadow-xl">
               <div className="flex min-w-0 items-center gap-2.5">
-                <img
-                  src={foodCart[0].image}
-                  alt={foodCart[0].restaurant}
-                  className="h-9 w-9 shrink-0 rounded-full object-cover"
-                />
+                {foodCart[0] ? (
+                  <img
+                    src={foodCart[0].image}
+                    alt={foodCart[0].restaurant}
+                    className="h-9 w-9 shrink-0 rounded-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#F3EDFF] text-sm">
+                    🧺
+                  </div>
+                )}
                 <div className="min-w-0">
                   <p className="truncate text-xs font-extrabold text-ink">
-                    {foodCart[0].restaurant}
+                    {foodCart.length > 0 && instamartCount > 0
+                      ? 'Food + Instamart Basket'
+                      : foodCart[0]?.restaurant ?? 'Instamart Basket'}
                   </p>
                   <p className="text-[10px] font-semibold text-muted">
-                    {foodCount} {foodCount === 1 ? 'item' : 'items'} • ₹{foodSubtotal}
+                    {totalCartCount} {totalCartCount === 1 ? 'item' : 'items'} • ₹{combinedSubtotal}
                   </p>
                 </div>
               </div>
@@ -213,14 +250,16 @@ export function AppShell({
                 >
                   View Cart
                 </button>
-                <button
-                  type="button"
-                  onClick={clearFoodCart}
-                  aria-label="Clear cart"
-                  className="rounded-xl border border-ink/10 bg-canvas p-2 text-muted hover:text-red-600"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
+                {foodCart.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearFoodCart}
+                    aria-label="Clear cart"
+                    className="rounded-xl border border-ink/10 bg-canvas p-2 text-muted hover:text-red-600"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                )}
               </div>
             </div>
           </div>

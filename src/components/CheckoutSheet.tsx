@@ -7,7 +7,6 @@ import {
   Plus,
   ShoppingBag,
   Sparkles,
-  Store,
   Tag,
 } from 'lucide-react';
 import { useState } from 'react';
@@ -35,7 +34,6 @@ export function CheckoutSheet() {
     dismissedPairingIds,
     addInstamartPairing,
     updateInstamartQty,
-    dismissInstamartPairing,
     placeFoodOrder,
   } = useCampusLoop();
 
@@ -63,17 +61,21 @@ export function CheckoutSheet() {
     (s, entry) => s + entry.product.price * entry.qty,
     0
   );
-  const deliveryFee = foodCart.length === 0 ? 0 : foodSubtotal >= 249 ? 0 : 29;
-  const couponDiscount = couponApplied && foodSubtotal >= 199 ? 40 : 0;
+  const combinedSubtotal = foodSubtotal + instamartSubtotal;
+  const hasAnyItem = foodCart.length > 0 || selectedInstamart.length > 0;
+  const isMixedBasket = foodCart.length > 0 && selectedInstamart.length > 0;
+
+  const deliveryFee = !hasAnyItem ? 0 : combinedSubtotal >= 249 ? 0 : 29;
+  const couponDiscount = couponApplied && combinedSubtotal >= 199 ? 40 : 0;
   const totalSaved =
     foodCart.reduce(
       (s, i) => s + (i.originalPrice ? (i.originalPrice - i.unitPrice) * i.quantity : 0),
       0
     ) +
     couponDiscount +
-    (deliveryFee === 0 && foodCart.length > 0 ? 29 : 0);
+    (deliveryFee === 0 && hasAnyItem ? 29 : 0);
 
-  const grandTotal = Math.max(0, foodSubtotal + instamartSubtotal + deliveryFee - couponDiscount);
+  const grandTotal = Math.max(0, combinedSubtotal + deliveryFee - couponDiscount);
 
   const handleClose = () => {
     setConfirmedOrder(null);
@@ -99,13 +101,13 @@ export function CheckoutSheet() {
       role="dialog"
       aria-modal="true"
     >
-      {/* Swiggy Checkout Gradient Header (matching WhatsApp Image 2.53.31 PM (2)) */}
+      {/* Swiggy Checkout Gradient Header */}
       <div className="bg-gradient-to-b from-[#8E351A] to-[#6A2411] px-4 pt-3 pb-3 text-white">
         <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={handleClose}
-            aria-label="Back"
+            aria-label="Go back"
             className="rounded-full p-1 hover:bg-white/15"
           >
             <ArrowLeft className="h-5 w-5" />
@@ -113,8 +115,10 @@ export function CheckoutSheet() {
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-extrabold">
               {confirmedOrder
-                ? 'Order Confirmed'
-                : foodCart[0]?.restaurant ?? 'Swiggy Checkout'}
+                ? 'Combined Order Confirmed'
+                : isMixedBasket
+                  ? 'Food + Instamart Checkout'
+                  : foodCart[0]?.restaurant ?? 'Instamart Checkout'}
             </p>
             <p className="truncate text-[11px] text-white/80">
               <MapPin className="mr-0.5 inline h-3 w-3" /> {dropPoint}
@@ -124,7 +128,7 @@ export function CheckoutSheet() {
 
         {!confirmedOrder && totalSaved > 0 && (
           <div className="mt-2.5 rounded-xl bg-white/15 px-3 py-1.5 text-[11px] font-bold">
-            ✦ ₹{totalSaved} saved! With Campus &amp; Swiggy One benefits
+            ✦ ₹{totalSaved} saved on your basket!
           </div>
         )}
       </div>
@@ -136,10 +140,11 @@ export function CheckoutSheet() {
             <div className="rounded-2xl border border-emerald-200 bg-white p-5 text-center shadow-xs">
               <CheckCircle2 className="mx-auto h-11 w-11 text-[#1BA672]" />
               <h3 className="mt-2 text-base font-extrabold text-ink">
-                Order Placed Successfully!
+                Single Payment &amp; Order Confirmed!
               </h3>
               <p className="mt-0.5 text-xs text-muted">
-                Order <span className="font-mono font-bold text-ink">{confirmedOrder.id}</span>
+                Order <span className="font-mono font-bold text-ink">{confirmedOrder.id}</span> •
+                Paid ₹{confirmedOrder.totalAmount} via {confirmedOrder.paymentMethod}
               </p>
               <button
                 type="button"
@@ -155,23 +160,31 @@ export function CheckoutSheet() {
             </div>
 
             <div className="rounded-2xl bg-white p-3.5 text-xs space-y-2 shadow-xs">
-              <div className="flex justify-between font-bold text-ink">
-                <span>Restaurant Food</span>
-                <span className="text-brand">{confirmedOrder.trackingStatus}</span>
-              </div>
-              {confirmedOrder.foodItems.map((f) => (
-                <div key={f.id} className="flex justify-between text-muted">
-                  <span>
-                    {f.quantity}× {f.name}
-                  </span>
-                  <span>₹{f.unitPrice * f.quantity}</span>
+              {confirmedOrder.foodItems.length > 0 && (
+                <div className="space-y-1">
+                  <div className="flex justify-between font-bold text-ink">
+                    <span>Restaurant Food ({confirmedOrder.foodEta})</span>
+                    <span className="text-brand">{confirmedOrder.trackingStatus}</span>
+                  </div>
+                  {confirmedOrder.foodItems.map((f) => (
+                    <div key={f.id} className="flex justify-between text-muted">
+                      <span>
+                        {f.quantity}× {f.name}
+                      </span>
+                      <span>₹{f.unitPrice * f.quantity}</span>
+                    </div>
+                  ))}
                 </div>
-              ))}
+              )}
 
               {confirmedOrder.instamartItems.length > 0 && (
-                <div className="border-t border-ink/8 pt-2 space-y-1">
+                <div
+                  className={`space-y-1 ${
+                    confirmedOrder.foodItems.length > 0 ? 'border-t border-ink/8 pt-2' : ''
+                  }`}
+                >
                   <div className="flex justify-between font-bold text-ink">
-                    <span>Instamart Order (Separate Delivery)</span>
+                    <span>Instamart ({confirmedOrder.instamartEta})</span>
                     <span className="text-[#1BA672]">{confirmedOrder.instamartStatus}</span>
                   </div>
                   {confirmedOrder.instamartItems.map(({ product, quantity }) => (
@@ -186,22 +199,33 @@ export function CheckoutSheet() {
               )}
             </div>
           </div>
-        ) : foodCart.length === 0 ? (
+        ) : !hasAnyItem ? (
           <div className="rounded-2xl bg-white p-8 text-center shadow-xs">
             <ShoppingBag className="mx-auto h-10 w-10 text-muted/50" />
             <h3 className="mt-2.5 text-sm font-extrabold text-ink">Your cart is empty</h3>
             <p className="mt-1 text-xs text-muted">
-              Add a meal from Food or Food Rescue to continue.
+              Add items from Food, Food Rescue, or Instamart to continue.
             </p>
           </div>
         ) : (
           <>
-            {/* 1. Restaurant Food Items Card */}
+            {/* 1. Consolidated Basket (Food + Instamart together) */}
             <div className="rounded-2xl bg-white p-3.5 shadow-xs space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-extrabold text-ink">
+                  Consolidated Order Summary
+                </h3>
+                <span className="text-[10px] font-bold text-muted">
+                  {foodCart.reduce((s, i) => s + i.quantity, 0) +
+                    selectedInstamart.reduce((s, i) => s + i.qty, 0)}{' '}
+                  items
+                </span>
+              </div>
+
               {foodCart.map((item) => (
                 <div
                   key={item.id}
-                  className="flex items-center justify-between gap-2 border-b border-ink/6 pb-2.5 last:border-b-0 last:pb-0"
+                  className="flex items-center justify-between gap-2 border-t border-ink/6 pt-2.5 first:border-t-0 first:pt-0"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <DietBadge diet={item.diet} showLabel={false} />
@@ -223,26 +247,57 @@ export function CheckoutSheet() {
                 </div>
               ))}
 
-              <div className="flex gap-2 pt-1">
-                <input
-                  type="text"
-                  value={cookingNote}
-                  onChange={(e) => setCookingNote(e.target.value)}
-                  placeholder="Cooking requests"
-                  className="flex-1 rounded-xl border border-ink/15 px-2.5 py-1.5 text-[11px] outline-none focus:border-brand"
-                />
-                <button
-                  type="button"
-                  onClick={() => setCutleryNeeded((c) => !c)}
-                  className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
-                    cutleryNeeded
-                      ? 'border-[#1BA672] bg-[#E8F8F0] text-[#1BA672]'
-                      : 'border-ink/15 text-ink'
-                  }`}
+              {selectedInstamart.map(({ product, qty }) => (
+                <div
+                  key={product.id}
+                  className="flex items-center justify-between gap-2 border-t border-ink/6 pt-2.5 first:border-t-0 first:pt-0"
                 >
-                  {cutleryNeeded ? '✓ Cutlery' : 'Cutlery Needed'}
-                </button>
-              </div>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="rounded bg-[#F3EDFF] px-1.5 py-0.5 text-[9px] font-extrabold text-[#5B21B6]">
+                      IM
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-extrabold text-ink">{product.name}</p>
+                      <p className="truncate text-[10px] text-muted">
+                        Instamart • {product.unit}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2.5 shrink-0">
+                    <QuantityStepper
+                      size="sm"
+                      value={qty}
+                      onChange={(next) => updateInstamartQty(product.id, next)}
+                    />
+                    <span className="w-11 text-right text-xs font-extrabold text-ink">
+                      ₹{product.price * qty}
+                    </span>
+                  </div>
+                </div>
+              ))}
+
+              {foodCart.length > 0 && (
+                <div className="flex gap-2 pt-1">
+                  <input
+                    type="text"
+                    value={cookingNote}
+                    onChange={(e) => setCookingNote(e.target.value)}
+                    placeholder="Cooking requests"
+                    className="flex-1 rounded-xl border border-ink/15 px-2.5 py-1.5 text-[11px] outline-none focus:border-brand"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setCutleryNeeded((c) => !c)}
+                    className={`rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
+                      cutleryNeeded
+                        ? 'border-[#1BA672] bg-[#E8F8F0] text-[#1BA672]'
+                        : 'border-ink/15 text-ink'
+                    }`}
+                  >
+                    {cutleryNeeded ? '✓ Cutlery' : 'Cutlery Needed'}
+                  </button>
+                </div>
+              )}
             </div>
 
             {/* 2. Complete Your Meal! AI-Picked Instamart Pairings */}
@@ -311,39 +366,11 @@ export function CheckoutSheet() {
                 </div>
               )}
 
-              {selectedInstamart.length > 0 && (
-                <div className="border-t border-ink/8 pt-2 space-y-1.5">
-                  <p className="flex items-center gap-1 text-[11px] font-extrabold text-[#5B21B6]">
-                    <Store className="h-3.5 w-3.5" /> Added from Instamart
-                  </p>
-                  {selectedInstamart.map(({ product, qty }) => (
-                    <div key={product.id} className="flex items-center justify-between text-xs">
-                      <span className="truncate font-semibold text-ink">
-                        {qty}× {product.name}
-                      </span>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="font-bold">₹{product.price * qty}</span>
-                        <button
-                          type="button"
-                          onClick={() => dismissInstamartPairing(product.id)}
-                          className="hidden"
-                        />
-                        <QuantityStepper
-                          size="sm"
-                          value={qty}
-                          onChange={(next) => updateInstamartQty(product.id, next)}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
               <p className="flex items-start gap-1.5 rounded-xl bg-canvas p-2 text-[10px] text-muted">
                 <Info className="mt-0.5 h-3 w-3 shrink-0 text-brand" />
                 <span>
-                  Restaurant food and Instamart products may be fulfilled separately and arrive in
-                  separate deliveries.
+                  One unified payment for your entire basket. Restaurant food and Instamart
+                  products may be fulfilled separately with different delivery timelines.
                 </span>
               </p>
             </div>
@@ -390,31 +417,27 @@ export function CheckoutSheet() {
               </div>
               <p className="text-xs font-bold text-ink">
                 {deliveryTab === 'type'
-                  ? `Standard Campus Delivery (${foodCart[0]?.deliveryEta})`
+                  ? isMixedBasket
+                    ? `Food: ${foodCart[0]?.deliveryEta} • Instamart: 12–16 mins (Separate riders)`
+                    : `Estimated Delivery: ${foodCart[0]?.deliveryEta ?? '12–16 mins'}`
                   : deliveryTab === 'tip'
                     ? 'Tipping is optional and 100% goes to your delivery partner'
                     : 'Drop at campus gate / hostel security desk'}
               </p>
             </div>
 
-            {/* 5. To Pay Bill Summary */}
+            {/* 5. Unified To Pay Bill Summary */}
             <div className="rounded-2xl bg-white p-3.5 shadow-xs space-y-1.5 text-xs">
               <div className="flex justify-between font-extrabold text-ink">
-                <span>To Pay</span>
+                <span>To Pay (Single Payment)</span>
                 <span>₹{grandTotal}</span>
               </div>
               <div className="flex justify-between text-muted">
-                <span>Restaurant Food</span>
-                <span>₹{foodSubtotal}</span>
+                <span>Combined Item Subtotal</span>
+                <span>₹{combinedSubtotal}</span>
               </div>
-              {instamartSubtotal > 0 && (
-                <div className="flex justify-between text-muted">
-                  <span>Instamart Items</span>
-                  <span>₹{instamartSubtotal}</span>
-                </div>
-              )}
               <div className="flex justify-between text-muted">
-                <span>Delivery Fee</span>
+                <span>Delivery Fee {combinedSubtotal >= 249 ? '(Free ≥₹249)' : ''}</span>
                 <span>{deliveryFee === 0 ? 'FREE' : `₹${deliveryFee}`}</span>
               </div>
               {couponDiscount > 0 && (
@@ -428,8 +451,8 @@ export function CheckoutSheet() {
         )}
       </div>
 
-      {/* Sticky Bottom Pay Bar (matching WhatsApp Image 2.53.31 PM (2)) */}
-      {!confirmedOrder && foodCart.length > 0 && (
+      {/* Single Unified Pay & Confirm Bottom Bar */}
+      {!confirmedOrder && hasAnyItem && (
         <div className="flex items-center justify-between gap-3 border-t border-ink/10 bg-white px-4 py-3">
           <div className="min-w-0">
             <p className="text-[9px] font-bold uppercase text-muted">Pay Using</p>
@@ -449,9 +472,9 @@ export function CheckoutSheet() {
           <button
             type="button"
             onClick={handlePlaceOrder}
-            className="rounded-2xl bg-[#1BA672] px-6 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-[#158F61]"
+            className="rounded-2xl bg-[#1BA672] px-5 py-3 text-xs font-extrabold text-white shadow-sm hover:bg-[#158F61]"
           >
-            Pay ₹{grandTotal}
+            {isMixedBasket ? `Place Combined Order • ₹${grandTotal}` : `Pay Now • ₹${grandTotal}`}
           </button>
         </div>
       )}

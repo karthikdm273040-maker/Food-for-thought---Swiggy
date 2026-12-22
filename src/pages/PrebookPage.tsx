@@ -1,4 +1,5 @@
 import {
+  ArrowLeft,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -7,7 +8,6 @@ import {
   ShieldAlert,
   ShoppingBag,
   Trash2,
-  X,
 } from 'lucide-react';
 import { useState } from 'react';
 import { DietBadge } from '../components/ui/DietBadge';
@@ -258,23 +258,24 @@ export function PrebookPage() {
           aria-modal="true"
         >
           <div className="flex max-h-[88vh] w-full max-w-[382px] flex-col overflow-hidden rounded-t-3xl bg-canvas shadow-2xl sm:rounded-3xl">
-            <div className="flex items-center justify-between border-b border-ink/10 bg-white px-4 py-3">
-              <div>
-                <h2 className="text-sm font-extrabold text-ink">
-                  {confirmedOrder ? 'Pre-booking Confirmed' : 'Pre-booking Checkout'}
-                </h2>
-                <p className="text-[11px] text-muted">{lunchWindow.label}</p>
-              </div>
+            <div className="flex items-center gap-2.5 border-b border-ink/10 bg-white px-4 py-3">
               <button
                 type="button"
                 onClick={() => {
                   setCheckoutOpen(false);
                   setConfirmedOrder(null);
                 }}
-                className="rounded-full p-1.5 text-muted hover:bg-canvas"
+                aria-label="Go back"
+                className="rounded-full p-1 text-ink hover:bg-canvas"
               >
-                <X className="h-4 w-4" />
+                <ArrowLeft className="h-4 w-4" />
               </button>
+              <div>
+                <h2 className="text-sm font-extrabold text-ink">
+                  {confirmedOrder ? 'Pre-booking Confirmed' : 'Pre-booking Checkout'}
+                </h2>
+                <p className="text-[11px] text-muted">{lunchWindow.label}</p>
+              </div>
             </div>
 
             <div className="flex-1 space-y-3 overflow-y-auto p-4">

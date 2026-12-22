@@ -1,4 +1,4 @@
-import { Clock, Info, MapPin, Star, TrendingUp, X } from 'lucide-react';
+import { ArrowLeft, Clock, Info, MapPin, Star, TrendingUp } from 'lucide-react';
 import { useCampusLoop } from '../context/CampusLoopContext';
 import { RESTAURANT_MENU_ITEMS } from '../data/restaurants';
 import { DietBadge } from './ui/DietBadge';
@@ -33,23 +33,25 @@ export function RestaurantDetailSheet() {
     >
       {/* Top Bar */}
       <div className="flex items-center justify-between border-b border-ink/10 bg-surface px-4 py-3">
-        <div className="min-w-0">
-          <h2 className="truncate text-sm font-extrabold text-ink">
-            {activeRestaurant.name}
-          </h2>
-          <p className="truncate text-[11px] text-muted">
-            {activeRestaurant.locality} • {activeRestaurant.distanceKm} km •{' '}
-            {activeRestaurant.deliveryEta}
-          </p>
+        <div className="flex min-w-0 items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setActiveRestaurant(null)}
+            aria-label="Go back"
+            className="rounded-full p-1 text-ink hover:bg-canvas"
+          >
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div className="min-w-0">
+            <h2 className="truncate text-sm font-extrabold text-ink">
+              {activeRestaurant.name}
+            </h2>
+            <p className="truncate text-[11px] text-muted">
+              {activeRestaurant.locality} • {activeRestaurant.distanceKm} km •{' '}
+              {activeRestaurant.deliveryEta}
+            </p>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setActiveRestaurant(null)}
-          aria-label="Close restaurant"
-          className="rounded-full bg-canvas p-1.5 text-ink hover:bg-salt"
-        >
-          <X className="h-4 w-4" />
-        </button>
       </div>
 
       {/* Scrollable Body */}

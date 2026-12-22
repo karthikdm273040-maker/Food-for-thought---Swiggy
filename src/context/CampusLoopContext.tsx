@@ -74,6 +74,8 @@ interface CampusLoopContextValue {
   setActiveVertical: (v: VerticalId) => void;
   activeTab: TabId;
   setActiveTab: (tab: TabId) => void;
+  canGoBack: boolean;
+  goBack: () => void;
   dropPoint: CampusDropPoint;
   setDropPoint: (point: CampusDropPoint) => void;
 
@@ -101,9 +103,8 @@ interface CampusLoopContextValue {
   addInstamartPairing: (productId: string) => void;
   updateInstamartQty: (productId: string, qty: number) => void;
   dismissInstamartPairing: (productId: string) => void;
-  placeInstamartStandaloneOrder: (paymentMethod: string) => FoodOrderRecord | null;
 
-  // Food Orders & Tracking
+  // Food + Instamart Unified Orders & Tracking
   foodOrders: FoodOrderRecord[];
   placeFoodOrder: (paymentMethod: string, instructions?: string) => FoodOrderRecord | null;
   advanceOrderTracking: (orderId: string) => void;
@@ -157,8 +158,36 @@ function nowLabel(): string {
 export function CampusLoopProvider({ children }: { children: React.ReactNode }) {
   const initial = loadPersisted();
 
-  const [activeVertical, setActiveVertical] = useState<VerticalId>('food');
-  const [activeTab, setActiveTab] = useState<TabId>('home');
+  const [activeVertical, setActiveVerticalState] = useState<VerticalId>('food');
+  const [activeTab, setActiveTabState] = useState<TabId>('home');
+  const [navHistory, setNavHistory] = useState<{ tab: TabId; vertical: VerticalId }[]>([]);
+
+  const setActiveTab = (nextTab: TabId) => {
+    if (nextTab === activeTab) return;
+    setNavHistory((prev) => [...prev.slice(-15), { tab: activeTab, vertical: activeVertical }]);
+    setActiveTabState(nextTab);
+  };
+
+  const setActiveVertical = (nextVertical: VerticalId) => {
+    if (nextVertical === activeVertical) return;
+    setNavHistory((prev) => [...prev.slice(-15), { tab: activeTab, vertical: activeVertical }]);
+    setActiveVerticalState(nextVertical);
+  };
+
+  const isRootHome = activeTab === 'home' && activeVertical === 'food';
+  const canGoBack = navHistory.length > 0 && !isRootHome;
+
+  const goBack = () => {
+    if (navHistory.length === 0) {
+      setActiveTabState('home');
+      setActiveVerticalState('food');
+      return;
+    }
+    const prevEntry = navHistory[navHistory.length - 1];
+    setNavHistory((prev) => prev.slice(0, -1));
+    setActiveTabState(prevEntry.tab);
+    setActiveVerticalState(prevEntry.vertical);
+  };
   const [dropPoint, setDropPoint] = useState<CampusDropPoint>(
     initial.dropPoint ?? 'Academic Block, Great Lakes'
   );
@@ -354,12 +383,13 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
     paymentMethod: string,
     instructions?: string
   ): FoodOrderRecord | null => {
-    if (foodCart.length === 0) return null;
-
     const foodSubtotal = foodCart.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
     const { list: instamartList, subtotal: instamartSubtotal } = buildInstamartList();
-    const deliveryFee = foodSubtotal >= 249 ? 0 : 29;
-    const totalAmount = foodSubtotal + instamartSubtotal + deliveryFee;
+    if (foodCart.length === 0 && instamartList.length === 0) return null;
+
+    const combinedSubtotal = foodSubtotal + instamartSubtotal;
+    const deliveryFee = combinedSubtotal >= 249 ? 0 : 29;
+    const totalAmount = combinedSubtotal + deliveryFee;
 
     setRescueMeals((prev) =>
       prev.map((meal) => {
@@ -380,10 +410,15 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
       deliveryFee,
       totalAmount,
       paymentMethod,
-      trackingStatus: 'Preparing your order',
+      trackingStatus: foodCart.length > 0 ? 'Preparing your order' : 'Order confirmed',
       instamartStatus: instamartList.length > 0 ? 'Packing at Darkstore' : undefined,
-      foodEta: foodCart[0]?.deliveryEta ?? '24–30 mins',
-      instamartEta: instamartList.length > 0 ? '15–20 mins (Separate Delivery)' : undefined,
+      foodEta: foodCart[0]?.deliveryEta ?? '12–16 mins',
+      instamartEta:
+        instamartList.length > 0
+          ? foodCart.length > 0
+            ? '15–20 mins (Separate Delivery)'
+            : '12–16 mins'
+          : undefined,
       dropPoint,
       partner,
       instructions,
@@ -394,37 +429,6 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
     setFoodCart([]);
     setInstamartCart({});
     setDismissedPairingIds([]);
-    return record;
-  };
-
-  const placeInstamartStandaloneOrder = (paymentMethod: string): FoodOrderRecord | null => {
-    const { list: instamartList, subtotal: instamartSubtotal } = buildInstamartList();
-    if (instamartList.length === 0) return null;
-
-    const deliveryFee = instamartSubtotal >= 149 ? 0 : 20;
-    const totalAmount = instamartSubtotal + deliveryFee;
-    const partner = DEMO_PARTNERS[(foodOrders.length + 1) % DEMO_PARTNERS.length];
-
-    const record: FoodOrderRecord = {
-      id: makeId('INS'),
-      foodItems: [],
-      instamartItems: instamartList,
-      foodSubtotal: 0,
-      instamartSubtotal,
-      deliveryFee,
-      totalAmount,
-      paymentMethod,
-      trackingStatus: 'Order confirmed',
-      instamartStatus: 'Packing at Darkstore',
-      foodEta: '12–16 mins',
-      instamartEta: '12–16 mins',
-      dropPoint,
-      partner,
-      createdAt: nowLabel(),
-    };
-
-    setFoodOrders((prev) => [record, ...prev]);
-    setInstamartCart({});
     return record;
   };
 
@@ -598,6 +602,8 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
         setActiveVertical,
         activeTab,
         setActiveTab,
+        canGoBack,
+        goBack,
         dropPoint,
         setDropPoint,
         isCampusAccessExpired,
@@ -618,7 +624,6 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
         addInstamartPairing,
         updateInstamartQty,
         dismissInstamartPairing,
-        placeInstamartStandaloneOrder,
         foodOrders,
         placeFoodOrder,
         advanceOrderTracking,
