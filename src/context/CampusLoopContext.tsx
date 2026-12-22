@@ -1,33 +1,62 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { INITIAL_RESCUE_MEALS } from '../data/foodRescue';
-import { INSTAMART_CATALOG } from '../data/instamart';
-import { INITIAL_PREBOOK_WINDOWS } from '../data/prebooking';
-import { INITIAL_VENDING_ITEMS } from '../data/vending';
+import { campusDataProvider } from '../services/dataProvider';
 import type {
   CampusDropPoint,
   CartFoodItem,
+  FoodBuddyPost,
   FoodOrderRecord,
   InstamartProduct,
-  PrebookDish,
+  OrderTrackingStatus,
   PrebookMealWindow,
+  PrebookOrderItem,
   PrebookOrderRecord,
+  PrivacyRequestRecord,
   RescueMeal,
   Restaurant,
   RestaurantMenuItem,
   TabId,
   VendingItem,
   VendingOrderRecord,
+  VerticalId,
 } from '../types/campus';
 
-const STORAGE_KEY = 'swiggy-campus-glim-v1';
+const STORAGE_KEY = 'swiggy-campus-glim-v3';
+
+const TRACKING_STEPS: OrderTrackingStatus[] = [
+  'Order confirmed',
+  'Preparing your order',
+  'Delivery partner assigned',
+  'On the way',
+  'Delivered',
+];
+
+const DEMO_PARTNERS = [
+  {
+    name: 'Suresh Kumar',
+    phone: '+91 98401 23456',
+    rating: 4.8,
+    vehicle: 'TN 19 AB 4821 • Honda Activa',
+    avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=150&q=80',
+  },
+  {
+    name: 'Vignesh R.',
+    phone: '+91 98402 67890',
+    rating: 4.9,
+    vehicle: 'TN 19 CD 7390 • TVS Jupiter',
+    avatar: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=150&q=80',
+  },
+];
 
 interface PersistedState {
   dropPoint: CampusDropPoint;
+  isCampusAccessExpired: boolean;
   foodOrders: FoodOrderRecord[];
   prebookOrders: PrebookOrderRecord[];
   vendingOrders: VendingOrderRecord[];
-  socialConsentEnabled: boolean;
-  shareMyActivityWithPeers: boolean;
+  consentOrdering: boolean;
+  consentSocialBuddy: boolean;
+  consentCampusOffers: boolean;
+  privacyRequests: PrivacyRequestRecord[];
 }
 
 function loadPersisted(): Partial<PersistedState> {
@@ -41,46 +70,58 @@ function loadPersisted(): Partial<PersistedState> {
 }
 
 interface CampusLoopContextValue {
+  activeVertical: VerticalId;
+  setActiveVertical: (v: VerticalId) => void;
   activeTab: TabId;
   setActiveTab: (tab: TabId) => void;
   dropPoint: CampusDropPoint;
   setDropPoint: (point: CampusDropPoint) => void;
 
-  // Restaurant Detail & Quality Tracker Modal
+  // Student Zone validity
+  isCampusAccessExpired: boolean;
+  setIsCampusAccessExpired: (expired: boolean) => void;
+
+  // Overlays
   activeRestaurant: Restaurant | null;
   setActiveRestaurant: (rest: Restaurant | null) => void;
-
-  // Food + Instamart Combined Checkout
   isCheckoutOpen: boolean;
   setIsCheckoutOpen: (open: boolean) => void;
+  trackingOrderId: string | null;
+  setTrackingOrderId: (id: string | null) => void;
+
+  // Unified Food + Instamart Cart
   foodCart: CartFoodItem[];
   addMenuItemToCart: (item: RestaurantMenuItem) => void;
   addRescueMealToCart: (meal: RescueMeal) => void;
   updateFoodCartQty: (id: string, qty: number) => void;
+  clearFoodCart: () => void;
 
   instamartCart: Record<string, number>;
   dismissedPairingIds: string[];
   addInstamartPairing: (productId: string) => void;
   updateInstamartQty: (productId: string, qty: number) => void;
   dismissInstamartPairing: (productId: string) => void;
+  placeInstamartStandaloneOrder: (paymentMethod: string) => FoodOrderRecord | null;
 
+  // Food Orders & Tracking
   foodOrders: FoodOrderRecord[];
-  placeFoodOrder: (paymentMethod: string) => FoodOrderRecord | null;
-  advanceFoodOrderStatus: (orderId: string) => void;
+  placeFoodOrder: (paymentMethod: string, instructions?: string) => FoodOrderRecord | null;
+  advanceOrderTracking: (orderId: string) => void;
 
   // Campus Food Rescue
   rescueMeals: RescueMeal[];
 
-  // Campus Pre-booking
+  // Multi-item Campus Pre-booking
   prebookWindows: PrebookMealWindow[];
-  updatePrebookWindowTimes: (windowId: string, start: string, end: string) => void;
+  prebookCart: Record<string, number>;
+  setPrebookItemQty: (dishId: string, qty: number) => void;
+  removePrebookItem: (dishId: string) => void;
   prebookOrders: PrebookOrderRecord[];
-  placePrebookOrder: (
-    dish: PrebookDish,
-    windowId: string,
-    quantity: number
-  ) => PrebookOrderRecord | null;
-  advancePrebookBatchStatus: (orderId: string) => void;
+  placePrebookCartOrder: (paymentMethod: string) => PrebookOrderRecord | null;
+
+  // Find a Food Buddy
+  foodBuddies: FoodBuddyPost[];
+  connectFoodBuddy: (id: string) => void;
 
   // Smart Vending
   vendingItems: VendingItem[];
@@ -91,11 +132,16 @@ interface CampusLoopContextValue {
     totalAmount: number
   ) => VendingOrderRecord;
 
-  // Student Zone DPDP Consent
-  socialConsentEnabled: boolean;
-  setSocialConsentEnabled: (val: boolean) => void;
-  shareMyActivityWithPeers: boolean;
-  setShareMyActivityWithPeers: (val: boolean) => void;
+  // DPDP Privacy & Consent
+  consentOrdering: boolean;
+  setConsentOrdering: (val: boolean) => void;
+  consentSocialBuddy: boolean;
+  setConsentSocialBuddy: (val: boolean) => void;
+  consentCampusOffers: boolean;
+  setConsentCampusOffers: (val: boolean) => void;
+  withdrawAllOptionalConsent: () => void;
+  privacyRequests: PrivacyRequestRecord[];
+  submitPrivacyRequest: (type: PrivacyRequestRecord['type']) => void;
 }
 
 const CampusLoopContext = createContext<CampusLoopContextValue | null>(null);
@@ -111,15 +157,21 @@ function nowLabel(): string {
 export function CampusLoopProvider({ children }: { children: React.ReactNode }) {
   const initial = loadPersisted();
 
+  const [activeVertical, setActiveVertical] = useState<VerticalId>('food');
   const [activeTab, setActiveTab] = useState<TabId>('home');
   const [dropPoint, setDropPoint] = useState<CampusDropPoint>(
     initial.dropPoint ?? 'Academic Block, Great Lakes'
   );
+  const [isCampusAccessExpired, setIsCampusAccessExpired] = useState<boolean>(
+    initial.isCampusAccessExpired ?? false
+  );
+
   const [activeRestaurant, setActiveRestaurant] = useState<Restaurant | null>(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [trackingOrderId, setTrackingOrderId] = useState<string | null>(null);
 
   const [rescueMeals, setRescueMeals] = useState<RescueMeal[]>(() =>
-    INITIAL_RESCUE_MEALS.map((m) => ({ ...m }))
+    campusDataProvider.getRescueMeals().map((m) => ({ ...m }))
   );
 
   const [foodCart, setFoodCart] = useState<CartFoodItem[]>([]);
@@ -127,36 +179,50 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
   const [dismissedPairingIds, setDismissedPairingIds] = useState<string[]>([]);
   const [foodOrders, setFoodOrders] = useState<FoodOrderRecord[]>(initial.foodOrders ?? []);
 
-  const [prebookWindows, setPrebookWindows] = useState<PrebookMealWindow[]>(() =>
-    INITIAL_PREBOOK_WINDOWS.map((w) => ({ ...w }))
+  const [prebookWindows] = useState<PrebookMealWindow[]>(() =>
+    campusDataProvider.getPrebookWindows().map((w) => ({ ...w }))
   );
+  const [prebookCart, setPrebookCart] = useState<Record<string, number>>({});
   const [prebookOrders, setPrebookOrders] = useState<PrebookOrderRecord[]>(
     initial.prebookOrders ?? []
   );
 
+  const [foodBuddies, setFoodBuddies] = useState<FoodBuddyPost[]>(() =>
+    campusDataProvider.getFoodBuddies().map((b) => ({ ...b }))
+  );
+
   const [vendingItems, setVendingItems] = useState<VendingItem[]>(() =>
-    INITIAL_VENDING_ITEMS.map((v) => ({ ...v }))
+    campusDataProvider.getVendingItems().map((v) => ({ ...v }))
   );
   const [vendingOrders, setVendingOrders] = useState<VendingOrderRecord[]>(
     initial.vendingOrders ?? []
   );
 
-  const [socialConsentEnabled, setSocialConsentEnabled] = useState<boolean>(
-    initial.socialConsentEnabled ?? true
+  const [consentOrdering, setConsentOrdering] = useState<boolean>(
+    initial.consentOrdering ?? true
   );
-  const [shareMyActivityWithPeers, setShareMyActivityWithPeers] = useState<boolean>(
-    initial.shareMyActivityWithPeers ?? false
+  const [consentSocialBuddy, setConsentSocialBuddy] = useState<boolean>(
+    initial.consentSocialBuddy ?? true
+  );
+  const [consentCampusOffers, setConsentCampusOffers] = useState<boolean>(
+    initial.consentCampusOffers ?? true
+  );
+  const [privacyRequests, setPrivacyRequests] = useState<PrivacyRequestRecord[]>(
+    initial.privacyRequests ?? []
   );
 
   useEffect(() => {
     try {
       const payload: PersistedState = {
         dropPoint,
+        isCampusAccessExpired,
         foodOrders,
         prebookOrders,
         vendingOrders,
-        socialConsentEnabled,
-        shareMyActivityWithPeers,
+        consentOrdering,
+        consentSocialBuddy,
+        consentCampusOffers,
+        privacyRequests,
       };
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
     } catch {
@@ -164,11 +230,14 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
     }
   }, [
     dropPoint,
+    isCampusAccessExpired,
     foodOrders,
     prebookOrders,
     vendingOrders,
-    socialConsentEnabled,
-    shareMyActivityWithPeers,
+    consentOrdering,
+    consentSocialBuddy,
+    consentCampusOffers,
+    privacyRequests,
   ]);
 
   const addMenuItemToCart = (item: RestaurantMenuItem) => {
@@ -238,6 +307,8 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
     });
   };
 
+  const clearFoodCart = () => setFoodCart([]);
+
   const addInstamartPairing = (productId: string) => {
     setInstamartCart((prev) => ({
       ...prev,
@@ -261,22 +332,32 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
     setDismissedPairingIds((prev) => (prev.includes(productId) ? prev : [...prev, productId]));
   };
 
-  const placeFoodOrder = (paymentMethod: string): FoodOrderRecord | null => {
+  const buildInstamartList = (): {
+    list: { product: InstamartProduct; quantity: number }[];
+    subtotal: number;
+  } => {
+    const catalog = campusDataProvider.getInstamartProducts();
+    const list: { product: InstamartProduct; quantity: number }[] = [];
+    let subtotal = 0;
+    for (const [prodId, qty] of Object.entries(instamartCart)) {
+      if (qty <= 0) continue;
+      const product = catalog.find((p) => p.id === prodId);
+      if (product) {
+        list.push({ product, quantity: qty });
+        subtotal += product.price * qty;
+      }
+    }
+    return { list, subtotal };
+  };
+
+  const placeFoodOrder = (
+    paymentMethod: string,
+    instructions?: string
+  ): FoodOrderRecord | null => {
     if (foodCart.length === 0) return null;
 
     const foodSubtotal = foodCart.reduce((s, i) => s + i.unitPrice * i.quantity, 0);
-    const instamartList: { product: InstamartProduct; quantity: number }[] = [];
-    let instamartSubtotal = 0;
-
-    for (const [prodId, qty] of Object.entries(instamartCart)) {
-      if (qty <= 0) continue;
-      const product = INSTAMART_CATALOG.find((p) => p.id === prodId);
-      if (product) {
-        instamartList.push({ product, quantity: qty });
-        instamartSubtotal += product.price * qty;
-      }
-    }
-
+    const { list: instamartList, subtotal: instamartSubtotal } = buildInstamartList();
     const deliveryFee = foodSubtotal >= 249 ? 0 : 29;
     const totalAmount = foodSubtotal + instamartSubtotal + deliveryFee;
 
@@ -288,6 +369,8 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
       })
     );
 
+    const partner = DEMO_PARTNERS[foodOrders.length % DEMO_PARTNERS.length];
+
     const record: FoodOrderRecord = {
       id: makeId('ORD'),
       foodItems: foodCart.map((i) => ({ ...i })),
@@ -297,11 +380,13 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
       deliveryFee,
       totalAmount,
       paymentMethod,
-      foodStatus: 'Preparing at Restaurant',
+      trackingStatus: 'Preparing your order',
       instamartStatus: instamartList.length > 0 ? 'Packing at Darkstore' : undefined,
       foodEta: foodCart[0]?.deliveryEta ?? '24–30 mins',
-      instamartEta: instamartList.length > 0 ? '15–20 mins (Separate Rider)' : undefined,
+      instamartEta: instamartList.length > 0 ? '15–20 mins (Separate Delivery)' : undefined,
       dropPoint,
+      partner,
+      instructions,
       createdAt: nowLabel(),
     };
 
@@ -312,79 +397,145 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
     return record;
   };
 
-  const advanceFoodOrderStatus = (orderId: string) => {
+  const placeInstamartStandaloneOrder = (paymentMethod: string): FoodOrderRecord | null => {
+    const { list: instamartList, subtotal: instamartSubtotal } = buildInstamartList();
+    if (instamartList.length === 0) return null;
+
+    const deliveryFee = instamartSubtotal >= 149 ? 0 : 20;
+    const totalAmount = instamartSubtotal + deliveryFee;
+    const partner = DEMO_PARTNERS[(foodOrders.length + 1) % DEMO_PARTNERS.length];
+
+    const record: FoodOrderRecord = {
+      id: makeId('INS'),
+      foodItems: [],
+      instamartItems: instamartList,
+      foodSubtotal: 0,
+      instamartSubtotal,
+      deliveryFee,
+      totalAmount,
+      paymentMethod,
+      trackingStatus: 'Order confirmed',
+      instamartStatus: 'Packing at Darkstore',
+      foodEta: '12–16 mins',
+      instamartEta: '12–16 mins',
+      dropPoint,
+      partner,
+      createdAt: nowLabel(),
+    };
+
+    setFoodOrders((prev) => [record, ...prev]);
+    setInstamartCart({});
+    return record;
+  };
+
+  const advanceOrderTracking = (orderId: string) => {
     setFoodOrders((prev) =>
-      prev.map((o) =>
-        o.id === orderId
-          ? {
-              ...o,
-              foodStatus: 'Out for Delivery',
-              instamartStatus: o.instamartStatus ? 'Separate Rider Assigned' : undefined,
-            }
-          : o
-      )
+      prev.map((o) => {
+        if (o.id !== orderId) return o;
+        const idx = TRACKING_STEPS.indexOf(o.trackingStatus);
+        const nextStatus =
+          idx >= 0 && idx < TRACKING_STEPS.length - 1
+            ? TRACKING_STEPS[idx + 1]
+            : o.trackingStatus;
+        return {
+          ...o,
+          trackingStatus: nextStatus,
+          instamartStatus: o.instamartStatus
+            ? nextStatus === 'Delivered'
+              ? 'Delivered'
+              : 'Separate Rider Assigned'
+            : undefined,
+        };
+      })
     );
   };
 
-  const updatePrebookWindowTimes = (windowId: string, start: string, end: string) => {
-    setPrebookWindows((prev) =>
-      prev.map((w) =>
-        w.id === windowId ? { ...w, orderWindowStart: start, orderWindowEnd: end } : w
-      )
-    );
+  const setPrebookItemQty = (dishId: string, qty: number) => {
+    setPrebookCart((prev) => {
+      const next = { ...prev };
+      if (qty <= 0) {
+        delete next[dishId];
+      } else {
+        next[dishId] = Math.min(10, qty);
+      }
+      return next;
+    });
   };
 
-  const placePrebookOrder = (
-    dish: PrebookDish,
-    windowId: string,
-    quantity: number
-  ): PrebookOrderRecord | null => {
-    const win = prebookWindows.find((w) => w.id === windowId);
-    if (!win || quantity <= 0) return null;
+  const removePrebookItem = (dishId: string) => {
+    setPrebookCart((prev) => {
+      const next = { ...prev };
+      delete next[dishId];
+      return next;
+    });
+  };
 
-    const nextBatchCount = win.currentBatchOrders + 1;
-    const isPooled = nextBatchCount >= win.batchTargetOrders;
+  const placePrebookCartOrder = (paymentMethod: string): PrebookOrderRecord | null => {
+    const allDishes = campusDataProvider.getPrebookDishes();
+    const items: PrebookOrderItem[] = [];
+    let subtotal = 0;
+    let regularSubtotal = 0;
 
-    setPrebookWindows((prev) =>
-      prev.map((w) => (w.id === windowId ? { ...w, currentBatchOrders: nextBatchCount } : w))
-    );
+    for (const [dishId, qty] of Object.entries(prebookCart)) {
+      if (qty <= 0) continue;
+      const dish = allDishes.find((d) => d.id === dishId);
+      if (dish) {
+        items.push({
+          dishId: dish.id,
+          dishName: dish.name,
+          restaurantName: dish.restaurantName,
+          unitPrice: dish.prebookPrice,
+          regularPrice: dish.regularPrice,
+          quantity: qty,
+        });
+        subtotal += dish.prebookPrice * qty;
+        regularSubtotal += dish.regularPrice * qty;
+      }
+    }
 
-    const dishSavings = (dish.regularPrice - dish.prebookPrice) * quantity;
-    const totalSavings = dishSavings + win.estimatedDeliverySavings;
-    const totalPaid = dish.prebookPrice * quantity;
+    if (items.length === 0) return null;
+
+    const lunchWindow = prebookWindows[0];
+    const deliveryFee = subtotal >= 199 ? 0 : 15;
+    const discountSaved = Math.max(0, regularSubtotal - subtotal) + (deliveryFee === 0 ? 29 : 14);
+    const totalPaid = subtotal + deliveryFee;
 
     const record: PrebookOrderRecord = {
       id: makeId('PBK'),
-      dishName: dish.name,
-      restaurantName: dish.restaurantName,
-      quantity,
-      windowLabel: win.label,
-      deliverySlot: win.deliverySlot,
+      items,
+      windowLabel: lunchWindow.label,
+      deliverySlot: lunchWindow.deliverySlot,
       dropPoint,
+      subtotal,
+      discountSaved,
+      deliveryFee,
       totalPaid,
-      estimatedSavings: totalSavings,
-      batchCode: `GLIM-${win.mealType.slice(0, 3).toUpperCase()}-04`,
-      batchStatus: isPooled ? 'Batch Pooled • Rider Assigned' : 'Batch Forming',
+      paymentMethod,
       createdAt: nowLabel(),
     };
 
     setPrebookOrders((prev) => [record, ...prev]);
+    setPrebookCart({});
     return record;
   };
 
-  const advancePrebookBatchStatus = (orderId: string) => {
-    setPrebookOrders((prev) =>
-      prev.map((o) => {
-        if (o.id !== orderId) return o;
-        if (o.batchStatus === 'Batch Forming') {
-          return { ...o, batchStatus: 'Batch Pooled • Rider Assigned' };
-        }
-        if (o.batchStatus === 'Batch Pooled • Rider Assigned') {
-          return { ...o, batchStatus: 'Out for Campus Drop' };
-        }
-        return o;
-      })
+  const connectFoodBuddy = (id: string) => {
+    setFoodBuddies((prev) =>
+      prev.map((b) =>
+        b.id === id && b.connectionStatus === 'none'
+          ? { ...b, connectionStatus: 'pending' }
+          : b
+      )
     );
+    window.setTimeout(() => {
+      setFoodBuddies((prev) =>
+        prev.map((b) =>
+          b.id === id && b.connectionStatus === 'pending'
+            ? { ...b, connectionStatus: 'accepted' }
+            : b
+        )
+      );
+    }, 1400);
   };
 
   const simulateVendingPurchase = (
@@ -423,42 +574,75 @@ export function CampusLoopProvider({ children }: { children: React.ReactNode }) 
     return order;
   };
 
+  const withdrawAllOptionalConsent = () => {
+    setConsentSocialBuddy(false);
+    setConsentCampusOffers(false);
+  };
+
+  const submitPrivacyRequest = (type: PrivacyRequestRecord['type']) => {
+    setPrivacyRequests((prev) => [
+      {
+        id: makeId('DPDP'),
+        type,
+        status: 'Submitted (Simulated)',
+        createdAt: nowLabel(),
+      },
+      ...prev,
+    ]);
+  };
+
   return (
     <CampusLoopContext.Provider
       value={{
+        activeVertical,
+        setActiveVertical,
         activeTab,
         setActiveTab,
         dropPoint,
         setDropPoint,
+        isCampusAccessExpired,
+        setIsCampusAccessExpired,
         activeRestaurant,
         setActiveRestaurant,
         isCheckoutOpen,
         setIsCheckoutOpen,
+        trackingOrderId,
+        setTrackingOrderId,
         foodCart,
         addMenuItemToCart,
         addRescueMealToCart,
         updateFoodCartQty,
+        clearFoodCart,
         instamartCart,
         dismissedPairingIds,
         addInstamartPairing,
         updateInstamartQty,
         dismissInstamartPairing,
+        placeInstamartStandaloneOrder,
         foodOrders,
         placeFoodOrder,
-        advanceFoodOrderStatus,
+        advanceOrderTracking,
         rescueMeals,
         prebookWindows,
-        updatePrebookWindowTimes,
+        prebookCart,
+        setPrebookItemQty,
+        removePrebookItem,
         prebookOrders,
-        placePrebookOrder,
-        advancePrebookBatchStatus,
+        placePrebookCartOrder,
+        foodBuddies,
+        connectFoodBuddy,
         vendingItems,
         vendingOrders,
         simulateVendingPurchase,
-        socialConsentEnabled,
-        setSocialConsentEnabled,
-        shareMyActivityWithPeers,
-        setShareMyActivityWithPeers,
+        consentOrdering,
+        setConsentOrdering,
+        consentSocialBuddy,
+        setConsentSocialBuddy,
+        consentCampusOffers,
+        setConsentCampusOffers,
+        withdrawAllOptionalConsent,
+        privacyRequests,
+        submitPrivacyRequest,
       }}
     >
       {children}

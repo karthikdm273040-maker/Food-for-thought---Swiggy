@@ -3,10 +3,11 @@
 @theme {
   --color-brand: #FF5200;
   --color-brand-hover: #E04800;
+  --color-swiggy-green: #1BA672;
   --color-salt: #FFEDE3;
   --color-ink: #282C3F;
   --color-surface: #FFFFFF;
-  --color-canvas: #FFF9F5;
+  --color-canvas: #F8F8F8;
   --color-muted: #686B78;
   --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
 }
@@ -14,10 +15,19 @@
 @layer base {
   html,
   body {
-    background-color: #FFF9F5;
+    background-color: #FFFFFF;
     color: #282C3F;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
 }

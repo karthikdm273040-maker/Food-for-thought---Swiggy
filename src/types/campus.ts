@@ -1,4 +1,8 @@
-export type TabId = 'home' | 'prebook' | 'rescue' | 'vending' | 'orders';
+export type TabId = 'home' | 'campus' | 'prebook' | 'rescue' | 'vending' | 'orders';
+
+export type VerticalId = 'food' | 'instamart' | 'dineout' | 'scenes';
+
+export type UserRole = 'student' | 'ambassador';
 
 export type CampusDropPoint =
   | 'Academic Block, Great Lakes'
@@ -28,7 +32,7 @@ export interface WeeklyRatingPoint {
 }
 
 export interface RestaurantQualityTracker {
-  currentWeeklyRating: number | null; // null simulates missing current-week data -> falls back to historical
+  currentWeeklyRating: number | null;
   mostRecentHistoricalRating: number;
   foodQualityScore: number;
   dineoutExperienceScore: number;
@@ -101,7 +105,7 @@ export interface RescueMeal {
   diet: DietType;
   category: FoodCategory;
   originalPrice: number;
-  rescuePrice: number; // 40% discount
+  rescuePrice: number;
   portionsLeft: number;
   reservationDeadline: string;
   image: string;
@@ -111,13 +115,12 @@ export interface RescueMeal {
 export interface PrebookMealWindow {
   id: string;
   label: string;
-  mealType: 'Lunch' | 'Evening Snacks' | 'Dinner';
+  mealType: 'Lunch' | 'Snacks' | 'Dinner';
+  status: 'active' | 'opening-soon';
   orderWindowStart: string;
   orderWindowEnd: string;
   deliverySlot: string;
-  batchTargetOrders: number;
-  currentBatchOrders: number;
-  estimatedDeliverySavings: number;
+  anticipatedTiming?: string;
 }
 
 export interface PrebookDish {
@@ -134,18 +137,26 @@ export interface PrebookDish {
   description: string;
 }
 
-export interface PrebookOrderRecord {
-  id: string;
+export interface PrebookOrderItem {
+  dishId: string;
   dishName: string;
   restaurantName: string;
+  unitPrice: number;
+  regularPrice: number;
   quantity: number;
+}
+
+export interface PrebookOrderRecord {
+  id: string;
+  items: PrebookOrderItem[];
   windowLabel: string;
   deliverySlot: string;
   dropPoint: CampusDropPoint;
+  subtotal: number;
+  discountSaved: number;
+  deliveryFee: number;
   totalPaid: number;
-  estimatedSavings: number;
-  batchCode: string;
-  batchStatus: 'Batch Forming' | 'Batch Pooled • Rider Assigned' | 'Out for Campus Drop';
+  paymentMethod: string;
   createdAt: string;
 }
 
@@ -163,6 +174,21 @@ export interface CartFoodItem {
   image: string;
 }
 
+export type OrderTrackingStatus =
+  | 'Order confirmed'
+  | 'Preparing your order'
+  | 'Delivery partner assigned'
+  | 'On the way'
+  | 'Delivered';
+
+export interface DeliveryPartnerInfo {
+  name: string;
+  phone: string;
+  rating: number;
+  vehicle: string;
+  avatar: string;
+}
+
 export interface FoodOrderRecord {
   id: string;
   foodItems: CartFoodItem[];
@@ -172,11 +198,13 @@ export interface FoodOrderRecord {
   deliveryFee: number;
   totalAmount: number;
   paymentMethod: string;
-  foodStatus: 'Preparing at Restaurant' | 'Out for Delivery';
-  instamartStatus?: 'Packing at Darkstore' | 'Separate Rider Assigned';
+  trackingStatus: OrderTrackingStatus;
+  instamartStatus?: 'Packing at Darkstore' | 'Separate Rider Assigned' | 'Delivered';
   foodEta: string;
   instamartEta?: string;
   dropPoint: CampusDropPoint;
+  partner: DeliveryPartnerInfo;
+  instructions?: string;
   createdAt: string;
 }
 
@@ -185,7 +213,7 @@ export interface VendingMachine {
   name: string;
   location: string;
   walkMinutes: number;
-  status: 'Online' | 'Refilling Soon';
+  status: 'Online' | 'Offline';
   slotsAvailable: number;
 }
 
@@ -212,24 +240,34 @@ export interface VendingOrderRecord {
   createdAt: string;
 }
 
-export interface CampusFriendActivity {
+export interface FoodBuddyPost {
   id: string;
   studentName: string;
   cohort: string;
-  dishName: string;
-  restaurantName: string;
-  timeAgo: string;
-  consentGranted: boolean;
-  category: FoodCategory;
+  mealPreference: string;
+  preferredTime: string;
+  campusLocation: string;
+  introMessage: string;
+  diet: DietType;
+  connectionStatus: 'none' | 'pending' | 'accepted';
+}
+
+export interface PrivacyRequestRecord {
+  id: string;
+  type: 'Access' | 'Correction' | 'Erasure';
+  status: 'Submitted (Simulated)';
+  createdAt: string;
 }
 
 export interface AmbassadorProfile {
   name: string;
   cohort: string;
   referralCode: string;
+  registrationsCount: number;
   referralsCount: number;
   activeCampusPeers: number;
   campaignsJoined: number;
+  rescueMealsPromoted: number;
   pointsEarned: number;
   tier: string;
   rewards: { title: string; status: 'Unlocked' | 'In Progress'; progress: string }[];

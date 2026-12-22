@@ -1,7 +1,6 @@
 import type {
   AmbassadorProfile,
   CampusDropPoint,
-  CampusFriendActivity,
 } from '../types/campus';
 
 export const CAMPUS_DROP_POINTS: CampusDropPoint[] = [
@@ -10,49 +9,6 @@ export const CAMPUS_DROP_POINTS: CampusDropPoint[] = [
   'Hostel Block B, Great Lakes',
   'Management Library, Great Lakes',
   'Dining & Sports Quad, Great Lakes',
-];
-
-export const FRIEND_ACTIVITIES: CampusFriendActivity[] = [
-  {
-    id: 'fa-1',
-    studentName: 'Aarav M.',
-    cohort: 'PGDM ’27',
-    dishName: 'Hyderabadi Chicken Dum Biryani',
-    restaurantName: 'ECR Dum Biryani House',
-    timeAgo: '14m ago',
-    consentGranted: true,
-    category: 'Biryani',
-  },
-  {
-    id: 'fa-2',
-    studentName: 'Sneha R.',
-    cohort: 'PGPM ’26',
-    dishName: 'Paneer Tikka Quinoa Power Bowl',
-    restaurantName: 'GreenFork Salad & Bowls',
-    timeAgo: '28m ago',
-    consentGranted: true,
-    category: 'Bowls',
-  },
-  {
-    id: 'fa-3',
-    studentName: 'Karthik V.',
-    cohort: 'PGDM ’27',
-    dishName: 'Ghee Podi Masala Dosa',
-    restaurantName: 'Mamalla Bhavan Veg',
-    timeAgo: '42m ago',
-    consentGranted: true,
-    category: 'South Indian',
-  },
-  {
-    id: 'fa-4',
-    studentName: 'Priya N.',
-    cohort: 'PGPM ’26',
-    dishName: 'Wood-Fired Margherita Pizza',
-    restaurantName: 'Gecko Shore Cafe',
-    timeAgo: '1h ago',
-    consentGranted: false, // Hidden unless consent is active
-    category: 'Pizza',
-  },
 ];
 
 export const POPULAR_CAMPUS_ORDERS = [
@@ -83,9 +39,11 @@ export const AMBASSADOR_DATA: AmbassadorProfile = {
   name: 'Rohan Iyer',
   cohort: 'PGDM ’27 • Great Lakes Chennai',
   referralCode: 'GLIM-ROHAN27',
+  registrationsCount: 142,
   referralsCount: 34,
   activeCampusPeers: 28,
   campaignsJoined: 4,
+  rescueMealsPromoted: 86,
   pointsEarned: 1850,
   tier: 'Campus Lead (Illustrative)',
   rewards: [

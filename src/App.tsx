@@ -1,7 +1,9 @@
 import { AppShell } from './components/AppShell';
 import { CheckoutSheet } from './components/CheckoutSheet';
+import { OrderTrackingSheet } from './components/OrderTrackingSheet';
 import { RestaurantDetailSheet } from './components/RestaurantDetailSheet';
 import { CampusLoopProvider, useCampusLoop } from './context/CampusLoopContext';
+import { CampusHubDashboardPage } from './pages/CampusHubDashboardPage';
 import { CampusHubPage } from './pages/CampusHubPage';
 import { FoodRescuePage } from './pages/FoodRescuePage';
 import { OrdersPage } from './pages/OrdersPage';
@@ -14,6 +16,8 @@ function ActivePageView() {
   switch (activeTab) {
     case 'home':
       return <CampusHubPage />;
+    case 'campus':
+      return <CampusHubDashboardPage />;
     case 'prebook':
       return <PrebookPage />;
     case 'rescue':
@@ -33,6 +37,7 @@ export function App() {
           <>
             <RestaurantDetailSheet />
             <CheckoutSheet />
+            <OrderTrackingSheet />
           </>
         }
       >

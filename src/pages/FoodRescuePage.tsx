@@ -1,4 +1,4 @@
-import { Clock, Leaf, Plus, Truck } from 'lucide-react';
+import { Clock, Leaf, Plus, ShieldAlert, Truck } from 'lucide-react';
 import { useState } from 'react';
 import { DietBadge } from '../components/ui/DietBadge';
 import { FoodImage } from '../components/ui/FoodImage';
@@ -6,9 +6,42 @@ import { QuantityStepper } from '../components/ui/QuantityStepper';
 import { useCampusLoop } from '../context/CampusLoopContext';
 
 export function FoodRescuePage() {
-  const { rescueMeals, foodCart, addRescueMealToCart, updateFoodCartQty } = useCampusLoop();
+  const {
+    rescueMeals,
+    foodCart,
+    addRescueMealToCart,
+    updateFoodCartQty,
+    isCampusAccessExpired,
+    setActiveTab,
+    setActiveVertical,
+  } = useCampusLoop();
 
   const [dietFilter, setDietFilter] = useState<'all' | 'veg' | 'non-veg'>('all');
+
+  if (isCampusAccessExpired) {
+    return (
+      <div className="p-4">
+        <div className="rounded-3xl border border-red-200 bg-white p-6 text-center space-y-3">
+          <ShieldAlert className="mx-auto h-10 w-10 text-red-600" />
+          <h1 className="text-base font-extrabold text-ink">Campus Access Expired</h1>
+          <p className="text-xs text-muted">
+            Campus Food Rescue is available only during active institutional enrolment (Aug 2026 –
+            May 2027).
+          </p>
+          <button
+            type="button"
+            onClick={() => {
+              setActiveVertical('food');
+              setActiveTab('home');
+            }}
+            className="w-full rounded-2xl bg-brand py-2.5 text-xs font-extrabold text-white"
+          >
+            Go to Regular Swiggy Food
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const filteredMeals = rescueMeals.filter((meal) => {
     if (dietFilter !== 'all' && meal.diet !== dietFilter) return false;
@@ -23,7 +56,7 @@ export function FoodRescuePage() {
       <div className="rounded-2xl border border-brand/20 bg-gradient-to-r from-salt to-surface p-4">
         <div className="inline-flex items-center gap-1 rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-extrabold text-white">
           <Leaf className="h-3 w-3" />
-          40% OFF • PILOT SURPLUS OFFER
+          Good Food. Less Waste. • 40% OFF
         </div>
         <h1 className="mt-1.5 text-lg font-extrabold text-ink">Campus Food Rescue</h1>
         <p className="mt-0.5 text-xs text-muted">
